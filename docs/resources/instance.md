@@ -37,6 +37,22 @@ resource "shadeform_instance" "test-instance" {
 } 
 ```
 
+## Instance tags
+
+The upcoming release adds the optional `tags` argument. To upgrade from v0.2.0 after publication, pin the release containing this feature in `required_providers`, then run `tofu init -upgrade` or `terraform init -upgrade`. Review the updated lock file and plan. Existing and imported instances keep their current tags when you omit the argument.
+
+If your state still uses the upstream `shadeform/shadeform` provider, follow the [provider address migration](../migration.md) before adopting tags.
+
+To manage tags, add the complete set to the instance configuration:
+
+```hcl
+tags = ["staging", "batch"]
+```
+
+Shadeform receives these strings in the initial request for each new or replacement instance. On an existing instance, apply updates tags in place. Include every tag you want to keep when adopting an instance. A later plan detects tags added or removed outside the configuration. Tag order has no effect, and each complete string can contain up to 200 characters.
+
+Set `tags = []` to remove all tags and keep the instance untagged. Remove the argument or set `tags = null` to stop managing tags and preserve the current remote values. When creating from a template, omitting `tags` inherits its tags. An explicit set, including `[]`, overrides the template tags.
+
 ## Automatic deletion
 
 Use `auto_delete.date_threshold` to manage an instance's automatic deletion date.
@@ -113,6 +129,7 @@ Refresh removes instances from state when Shadeform returns HTTP 404 or reports 
 - `os` (String) The operating system of the instance. If OS is not provided, it will default to the default OS for the cloud provider.
 - `volume_ids` (List of String) List of volume IDs to be mounted. Currently only supports 1 volume at a time.
 - `ssh_key_id` (String) The ID of the SSH key to use for this instance.
+- `tags` (Set of String) Searchable instance tags. Omit to leave them unmanaged, or set to `[]` to clear them.
 
 ### Read-Only
 

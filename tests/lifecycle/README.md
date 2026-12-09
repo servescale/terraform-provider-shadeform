@@ -29,9 +29,9 @@ OpenTofu versions 1.13.1 and 1.13.9. Earlier local runs also passed with OpenTof
 OpenTofu 1.13.1 at `9f2e955`
 ([review evidence](https://github.com/servescale/terraform-provider-shadeform/pull/6#pullrequestreview-5792402938)).
 These tested versions do not establish an untested minimum-version range.
-Historical runs before the identity change passed with Terraform 1.14.4 and
-OpenTofu 1.13.1; Terraform has not been rerun with the fork identity. Migration
-scenarios require OpenTofu and are skipped when only Terraform is available.
+The instance tag lifecycle and v0.2.0 state upgrade scenarios also passed with
+Terraform 1.14.4 and OpenTofu 1.13.9 using the fork identity. The provider-address
+migration scenarios require OpenTofu and are skipped when only Terraform is available.
 
 Current lifecycle scenarios use the fork address `registry.opentofu.org/servescale/shadeform` explicitly in HCL, CLI overrides, and the fixture entrypoint.
 
@@ -47,7 +47,7 @@ SHADEFORM_LIFECYCLE=1 go test -buildvcs=false ./tests/lifecycle -run '^TestTerra
 
 ## Coverage
 
-Seventeen scenarios run per CLI:
+The instance lifecycle scenarios run per CLI:
 
 1. Create with a date, change it in place, change timezone spelling, reconcile managed drift, explicitly clear, repeat apply, use an empty object, stop management, observe unmanaged drift, and destroy.
 2. Import an instance with a date and spend threshold without adopting management, then explicitly clear only its date and destroy.
@@ -66,6 +66,10 @@ Seventeen scenarios run per CLI:
 15. Inherit a template date and spend threshold when `auto_delete` is omitted, without adopting date management.
 16. Explicitly clear a template date at creation and verify the template spend threshold is not inherited.
 17. Override a template date at creation and verify the template spend threshold is not inherited.
+18. Create and replace a tagged instance, reconcile tag drift in place, remove the argument, and clear tags explicitly. Check request bodies, remote thresholds, state, and subsequent no-op plans.
+19. Create from a tagged template with tags omitted, empty, and populated. Verify inheritance, explicit overrides, and whether state manages the resulting tags.
+
+`TestTagStateUpgrade` also builds the provider fixture from the `v0.2.0` Git tag. It imports a tagged instance with the old schema, upgrades to the current provider, then adopts tags in place. The checkout must include the release tag.
 
 Assertions inspect saved JSON plans, persisted state, remote fixture settings, instance IDs, and API mutation counts. Unchanged applies must have a `no-op` instance plan and make no API mutations; date changes must use `update`, with no replacement. Spend thresholds survive date updates and clearing.
 

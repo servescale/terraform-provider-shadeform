@@ -41,6 +41,7 @@ type InstanceResourceModel struct {
 	AutoDelete                       types.Object   `tfsdk:"auto_delete"`
 	EffectiveAutoDeleteDateThreshold types.String   `tfsdk:"effective_auto_delete_date_threshold"`
 	VolumeIds                        types.List     `tfsdk:"volume_ids"`
+	Tags                             types.Set      `tfsdk:"tags"`
 	CloudInstanceType                types.String   `tfsdk:"cloud_instance_type"`
 	CloudAssignedID                  types.String   `tfsdk:"cloud_assigned_id"`
 	IP                               types.String   `tfsdk:"ip"`
@@ -117,6 +118,12 @@ func (r *InstanceResource) Schema(ctx context.Context, _ resource.SchemaRequest,
 			"effective_auto_delete_date_threshold": schema.StringAttribute{
 				Description: "The deletion date currently reported by Shadeform, in UTC, including unmanaged and template-provided dates. Null when no date is set. This read-only value does not opt into managing the date.",
 				Computed:    true,
+			},
+			"tags": schema.SetAttribute{
+				ElementType: types.StringType,
+				Optional:    true,
+				Validators:  []validator.Set{tagValidator{}},
+				Description: "Searchable instance tags, up to 200 characters each. Configuring tags manages the complete set at launch and in place. An empty set clears all tags. Omit tags to leave them unmanaged.",
 			},
 			"volume_ids": schema.ListAttribute{
 				ElementType: types.StringType,
@@ -246,6 +253,11 @@ func (r *InstanceResource) Create(ctx context.Context, req resource.CreateReques
 		requestBody["volume_ids"] = volumeIds
 	}
 
+	resp.Diagnostics.Append(addTags(ctx, requestBody, plan.Tags)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	date, dateDiags := autoDeleteDate(ctx, plan.AutoDelete)
 	resp.Diagnostics.Append(dateDiags...)
 	if resp.Diagnostics.HasError() {
@@ -333,6 +345,7 @@ func (r *InstanceResource) Create(ctx context.Context, req resource.CreateReques
 
 	// Set all fields from the API response
 	plan.Id = types.StringValue(instanceID)
+	resp.Diagnostics.Append(confirmTags(ctx, plan, instanceInfo)...)
 	resp.Diagnostics.Append(confirmAutoDelete(ctx, &plan, instanceInfo)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -430,6 +443,11 @@ func (r *InstanceResource) Read(ctx context.Context, req resource.ReadRequest, r
 		resp.State.RemoveResource(ctx)
 		return
 	}
+	if !state.Tags.IsNull() {
+		tags, diags := remoteTags(ctx, result)
+		resp.Diagnostics.Append(diags...)
+		state.Tags = tags
+	}
 	resp.Diagnostics.Append(refreshAutoDelete(ctx, &state, result)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -514,6 +532,12 @@ func (r *InstanceResource) Update(ctx context.Context, req resource.UpdateReques
 	// Build request body for update
 	requestBody := make(map[string]interface{})
 
+	if !plan.Tags.Equal(state.Tags) {
+		resp.Diagnostics.Append(addTags(ctx, requestBody, plan.Tags)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+	}
 	if !plan.Name.Equal(state.Name) {
 		requestBody["name"] = plan.Name.ValueString()
 	}
@@ -549,6 +573,7 @@ func (r *InstanceResource) Update(ctx context.Context, req resource.UpdateReques
 
 	// Update the plan with the fetched data
 	plan.Id = types.StringValue(state.Id.ValueString())
+	resp.Diagnostics.Append(confirmTags(ctx, plan, instanceInfo)...)
 	refreshComputedFields(&plan, instanceInfo)
 	if plan.SshKeyId.IsUnknown() || plan.SshKeyId.IsNull() {
 		if sshKeyId, ok := instanceInfo["ssh_key_id"].(string); ok {

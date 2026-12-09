@@ -1,0 +1,139 @@
+package lifecycle_test
+
+import (
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"github.com/shadeform/terraform-provider-shadeform/tests/lifecycle/internal/mockapi"
+)
+
+func tagLifecycle(s *scenario) {
+	const settings = `tags = ["batch", "staging"]`
+	wantTags := []interface{}{"batch", "staging"}
+	s.config(settings, "")
+	s.apply("create")
+	remote := s.remote()
+	if !reflect.DeepEqual(remote.CreateBody["tags"], wantTags) || remote.Updates != 0 {
+		s.t.Fatalf("initial create tags = %v, updates = %d", remote.CreateBody["tags"], remote.Updates)
+	}
+	id := remote.Instance["id"].(string)
+	s.noChanges()
+
+	// Reordering tags alone is a no-op. Other externally changed tags are drift.
+	s.edit(func(r *mockapi.State) {
+		r.Instance["tags"] = []string{"staging", "batch"}
+		r.Instance["auto_delete"] = map[string]interface{}{"date_threshold": dateA, "spend_threshold": "0.50"}
+	})
+	s.noChanges()
+	s.edit(func(r *mockapi.State) { r.Instance["tags"] = []string{"external", "staging"} })
+	s.apply("update")
+	remote = s.remote()
+	if remote.Updates != 1 || !reflect.DeepEqual(remote.UpdateBody, map[string]interface{}{"tags": wantTags}) {
+		s.t.Fatalf("drift correction sent %d updates, last body = %v", remote.Updates, remote.UpdateBody)
+	}
+	s.assertRemote(dateA, "0.50")
+	s.assertID(id)
+	s.noChanges()
+
+	// Removing the argument drops management. The next explicit empty set
+	// adopts management again, even if the API reports no tags on refresh.
+	s.config("", "")
+	s.apply("update")
+	remote = s.remote()
+	if remote.Updates != 1 || !reflect.DeepEqual(remote.Instance["tags"], wantTags) || s.values()["tags"] != nil {
+		s.t.Fatal("removing tags mutated or adopted remote tags")
+	}
+	s.edit(func(r *mockapi.State) { r.Instance["tags"] = []string{"external"} })
+	s.noChanges()
+	s.config("tags = []", "")
+	s.apply("update")
+	empty := []interface{}{}
+	remote = s.remote()
+	if remote.Updates != 2 || !reflect.DeepEqual(remote.UpdateBody, map[string]interface{}{"tags": empty}) || !reflect.DeepEqual(s.values()["tags"], empty) {
+		s.t.Fatalf("explicit clear: update body = %v, state = %v", remote.UpdateBody, s.values()["tags"])
+	}
+	s.edit(func(r *mockapi.State) { delete(r.Instance, "tags") })
+	s.noChanges()
+	s.edit(func(r *mockapi.State) { r.Instance["tags"] = []string{"added-after-clear"} })
+	s.apply("update")
+	s.assertID(id)
+	s.assertRemote(dateA, "0.50")
+	s.noChanges()
+
+	s.config(settings, "")
+	s.cli("apply", "-replace="+address, "-auto-approve", "-input=false", "-no-color")
+	remote = s.remote()
+	if remote.Creates != 2 || remote.Deletes != 1 || remote.Updates != 3 || remote.Instance["id"] == id || !reflect.DeepEqual(remote.CreateBody["tags"], wantTags) {
+		s.t.Fatal("replacement did not receive configured tags in the initial create request")
+	}
+	s.noChanges()
+}
+
+func templateTagLifecycle(s *scenario) {
+	const template = "template_id = \"template-test\"\n"
+	s.edit(func(r *mockapi.State) { r.TemplateTags = []string{"template-tag"} })
+	for _, tc := range []struct {
+		setting string
+		want    interface{}
+	}{
+		{"", nil},
+		{"tags = []", []interface{}{}},
+		{`tags = ["override"]`, []interface{}{"override"}},
+	} {
+		s.config(template+tc.setting, "")
+		s.apply("create")
+		remote := s.remote()
+		tags, sent := remote.CreateBody["tags"]
+		if sent != (tc.want != nil) || !reflect.DeepEqual(tags, tc.want) || remote.Updates != 0 ||
+			!reflect.DeepEqual(s.values()["tags"], tc.want) {
+			s.t.Fatalf("template %q: create tags=%v, present=%t, updates=%d", tc.setting, tags, sent, remote.Updates)
+		}
+		wantRemote := tc.want
+		if wantRemote == nil {
+			wantRemote = []interface{}{"template-tag"}
+		}
+		if !reflect.DeepEqual(remote.Instance["tags"], wantRemote) {
+			s.t.Fatalf("template %q: remote tags=%v, want %v", tc.setting, remote.Instance["tags"], wantRemote)
+		}
+		s.noChanges()
+		s.destroy()
+	}
+}
+
+// Exercise an upgrade with state actually written by the released v0.2.0 schema.
+func TestTagStateUpgrade(t *testing.T) {
+	engines := lifecycleEngines(t)
+	source := t.TempDir()
+	archive := filepath.Join(t.TempDir(), "v0.2.0.tar")
+	command(t, "../..", nil, "git", "archive", "--output", archive, "v0.2.0", "go.mod", "go.sum", "internal", "tests/lifecycle/fixture", "tests/lifecycle/internal")
+	command(t, source, nil, "tar", "-xf", archive)
+	oldDir, currentDir := t.TempDir(), t.TempDir()
+	command(t, source, nil, "go", "build", "-buildvcs=false", "-o", filepath.Join(oldDir, "terraform-provider-shadeform"), "./tests/lifecycle/fixture")
+	command(t, ".", nil, "go", "build", "-buildvcs=false", "-o", filepath.Join(currentDir, "terraform-provider-shadeform"), "./fixture")
+
+	for _, engine := range engines {
+		t.Run(engine.name, func(t *testing.T) {
+			t.Parallel()
+			s := newScenario(t, engine.binary, oldDir, forkProviderAddress)
+			s.config("", "")
+			s.seed(dateA)
+			s.edit(func(r *mockapi.State) { r.Instance["tags"] = []string{"existing"} })
+			s.cli("import", "-input=false", "-no-color", address, "imported-1")
+			if _, exists := s.rawInstanceState().Attributes["tags"]; exists {
+				t.Fatal("expected v0.2.0 state without a tags attribute")
+			}
+			s.useProvider(currentDir)
+			s.cli("plan", "-refresh=false", "-detailed-exitcode", "-input=false", "-no-color")
+			s.noChanges()
+			if s.values()["tags"] != nil || !reflect.DeepEqual(s.remote().Instance["tags"], []interface{}{"existing"}) {
+				t.Fatal("upgrade adopted or removed remote tags")
+			}
+			s.config(`tags = ["adopted"]`, "")
+			s.apply("update")
+			s.assertID("imported-1")
+			s.assertRemote(dateA, "0.50")
+			s.noChanges()
+		})
+	}
+}

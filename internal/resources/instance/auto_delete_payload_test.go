@@ -321,7 +321,7 @@ func payloadModel(autoDelete types.Object) InstanceResourceModel {
 	return InstanceResourceModel{
 		Cloud: types.StringValue("verda"), Region: types.StringValue("helsinki-finland-1"),
 		ShadeInstanceType: types.StringValue("cpu_4"), ShadeCloud: types.BoolValue(true), Name: types.StringValue("payload-test"),
-		AutoDelete: autoDelete, VolumeIds: types.ListNull(types.StringType),
+		Tags: types.SetNull(types.StringType), AutoDelete: autoDelete, VolumeIds: types.ListNull(types.StringType),
 		Timeouts: timeouts.Value{Object: types.ObjectNull(map[string]attr.Type{"create": types.StringType})},
 	}
 }

@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- Optional [instance tags](docs/resources/instance.md#instance-tags) at launch and on existing instances. Configure the full set to manage tags in place, use `[]` to clear them, or omit the argument to leave remote tags unmanaged.
+
 ## v0.2.0
 
 This is the first independent servescale release, using `registry.opentofu.org/servescale/shadeform`. The upstream baseline is v0.1.3 (`c5e5295741be0c0859dee5e3a51dd14b6ea61717`); the v0.1.x entries below describe upstream history. See [GitHub Releases](https://github.com/servescale/terraform-provider-shadeform/releases) for publication dates and signed artifacts, and the [release procedure](docs/releases.md) for maintainer instructions.

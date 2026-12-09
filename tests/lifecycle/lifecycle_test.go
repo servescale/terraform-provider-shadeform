@@ -61,6 +61,8 @@ func TestTerraformLifecycle(t *testing.T) {
 			for name, exercise := range map[string]func(*scenario){
 				"manage_clear_drift_and_stop": manageLifecycle,
 				"import_unmanaged":            importLifecycle,
+				"instance_tags":               tagLifecycle,
+				"template_tags":               templateTagLifecycle,
 				"create_omitted":              func(s *scenario) { createWithoutDate(s, "") },
 				"create_explicit_null":        func(s *scenario) { createWithoutDate(s, `auto_delete = { date_threshold = null }`) },
 				"unknown_date":                func(s *scenario) { unknownLifecycle(s, false) },
