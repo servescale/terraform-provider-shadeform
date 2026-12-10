@@ -15,7 +15,7 @@ Manages a Shadeform instance.
 This example uses the v0.2.x fork release series.
 See [available versions](https://search.opentofu.org/provider/servescale/shadeform/latest).
 
-```terraform
+```hcl
 terraform {
   required_providers {
     shadeform = {
@@ -33,13 +33,13 @@ resource "shadeform_instance" "test-instance" {
   cloud              = "scaleway"
   region             = "paris-france-1"
   shade_instance_type = "H100"
-  name               = "terraform-test-instance"
+  name               = "test-instance"
 } 
 ```
 
 ## Instance tags
 
-The upcoming release adds the optional `tags` argument. To upgrade from v0.2.0 after publication, pin the release containing this feature in `required_providers`, then run `tofu init -upgrade` or `terraform init -upgrade`. Review the updated lock file and plan. Existing and imported instances keep their current tags when you omit the argument.
+The upcoming release adds the optional `tags` argument. To upgrade from v0.2.0 after publication, pin the release containing this feature in `required_providers`, then run `tofu init -upgrade`. Review the updated lock file and plan. Existing and imported instances keep their current tags when you omit the argument.
 
 If your state still uses the upstream `shadeform/shadeform` provider, follow the [provider address migration](../migration.md) before adopting tags.
 
@@ -105,11 +105,11 @@ While the object is configured, refresh detects date drift and the next apply re
 
 > **Warning: template spend protection is not inherited when overriding auto-delete at creation.** If you reference an externally created template with `template_id` and also supply `auto_delete`, Shadeform replaces the template's entire `auto_delete` object. For example, adding a deletion date to an instance created from a template with a $10 spend threshold gives the instance the date but no inherited $10 threshold. Using `auto_delete = { date_threshold = null }` or `auto_delete = {}` suppresses both inherited thresholds. The template itself is unchanged. This is also how Shadeform behaves when the same payload is sent directly to its API.
 
-Terraform/OpenTofu displays **"Template spend threshold will not be inherited"** during creation planning when both values are known, and during creation apply (including saved plans and values that resolve only at apply). This warning does not prevent creation. It is conditional on using both settings, without looking up whether the template actually contains a spend threshold. It is not emitted for updates to existing instances.
+OpenTofu displays **"Template spend threshold will not be inherited"** during creation planning when both values are known, and during creation apply (including saved plans and values that resolve only at apply). This warning does not prevent creation. It is conditional on using both settings, without looking up whether the template actually contains a spend threshold. It is not emitted for updates to existing instances.
 
 Omit `auto_delete` (or set it to null) to inherit both template thresholds at creation. This provider exposes only the date and does not copy the template spend threshold into the create request. Date updates on an existing instance preserve its spend threshold.
 
-When using the date as provisioning protection, confirm that the **exact instance ID is present in durable Terraform/OpenTofu state** before applying a configuration that clears it. A successful provider response alone does not prove state persistence. The caller owns that orchestration.
+When using the date as provisioning protection, confirm that the **exact instance ID is present in durable OpenTofu state** before applying a configuration that clears it. A successful provider response alone does not prove state persistence. The caller owns that orchestration.
 
 The provider verifies the requested date against readback after create/update. If a template or the service prevents the requested date or absence from taking effect, apply returns an error identifying the instance; Create does not issue a follow-up clearing request.
 

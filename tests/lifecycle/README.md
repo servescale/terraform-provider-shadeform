@@ -1,27 +1,26 @@
 # Instance lifecycle tests
 
-These tests run real Terraform/OpenTofu CLI commands against the production provider's schema and resource methods. A test-only provider wrapper changes only the API transport to a file-backed fixture. The fixture never forwards HTTP requests, and the test processes use a synthetic API key. No Shadeform account, cloud allocation, registry download, or live API connection is required.
+These tests run OpenTofu CLI commands against the production provider's schema and resource methods. A test-only provider wrapper changes only the API transport to a file-backed fixture. The fixture never forwards HTTP requests, and the test processes use a synthetic API key. No Shadeform account, cloud allocation, registry download, or live API connection is required.
 
 ## Running
 
-Install Terraform and/or OpenTofu, then enable the suite explicitly:
+Install OpenTofu and enable the suite:
 
 ```sh
 SHADEFORM_LIFECYCLE=1 go test -buildvcs=false ./tests/lifecycle -v -count=1
 ```
 
-The suite finds `terraform` and `tofu` on `PATH` and runs each available CLI. You can select binaries explicitly:
+The suite finds `tofu` on `PATH`. To select a specific OpenTofu binary, run:
 
 ```sh
 SHADEFORM_LIFECYCLE=1 \
-SHADEFORM_LIFECYCLE_TERRAFORM=/absolute/path/to/terraform \
 SHADEFORM_LIFECYCLE_TOFU=/absolute/path/to/tofu \
 go test -buildvcs=false ./tests/lifecycle -v -count=1
 ```
 
 Without `SHADEFORM_LIFECYCLE=1`, the suite is skipped. When enabled, having no available CLI is an error. Explicit executable paths must exist. Versions are logged.
 
-The 22 lifecycle/schema scenarios and two migration scenarios passed with race
+For v0.2.0, the 22 lifecycle/schema scenarios and two migration scenarios passed with race
 detection on OpenTofu 1.13.1 and 1.13.9 with Go 1.26.11 on Linux amd64. The
 [Checks workflow](../../.github/workflows/checks.yml) runs this suite with published
 OpenTofu versions 1.13.1 and 1.13.9. Earlier local runs also passed with OpenTofu
@@ -29,9 +28,6 @@ OpenTofu versions 1.13.1 and 1.13.9. Earlier local runs also passed with OpenTof
 OpenTofu 1.13.1 at `9f2e955`
 ([review evidence](https://github.com/servescale/terraform-provider-shadeform/pull/6#pullrequestreview-5792402938)).
 These tested versions do not establish an untested minimum-version range.
-The instance tag lifecycle and v0.2.0 state upgrade scenarios also passed with
-Terraform 1.14.4 and OpenTofu 1.13.9 using the fork identity. The provider-address
-migration scenarios require OpenTofu and are skipped when only Terraform is available.
 
 Current lifecycle scenarios use the fork address `registry.opentofu.org/servescale/shadeform` explicitly in HCL, CLI overrides, and the fixture entrypoint.
 
@@ -42,7 +38,7 @@ The legacy-state suite additionally requires `git`, `tar`, and commit `3c30a04ad
 To run only the upgrade checks, use the same environment variables with:
 
 ```sh
-SHADEFORM_LIFECYCLE=1 go test -buildvcs=false ./tests/lifecycle -run '^TestTerraformLegacyState$' -v -count=1
+SHADEFORM_LIFECYCLE=1 go test -buildvcs=false ./tests/lifecycle -run 'LegacyState$' -v -count=1
 ```
 
 ## Coverage
@@ -68,12 +64,14 @@ The instance lifecycle scenarios run per CLI:
 17. Override a template date at creation and verify the template spend threshold is not inherited.
 18. Create and replace a tagged instance, reconcile tag drift in place, remove the argument, and clear tags explicitly. Check request bodies, remote thresholds, state, and subsequent no-op plans.
 19. Create from a tagged template with tags omitted, empty, and populated. Verify inheritance, explicit overrides, and whether state manages the resulting tags.
+20. Fail tag verification after allocation, check the reported and persisted ID, and destroy that same instance.
+21. Save a rename-only plan, change tags externally, and apply the rename. Verify the next plan detects the drift and corrects it in place.
 
 `TestTagStateUpgrade` also builds the provider fixture from the `v0.2.0` Git tag. It imports a tagged instance with the old schema, upgrades to the current provider, then adopts tags in place. The checkout must include the release tag.
 
 Assertions inspect saved JSON plans, persisted state, remote fixture settings, instance IDs, and API mutation counts. Unchanged applies must have a `no-op` instance plan and make no API mutations; date changes must use `update`, with no replacement. Spend thresholds survive date updates and clearing.
 
-Failure scenarios require a failed CLI apply with the expected diagnostic, the date in the original create payload, exactly one allocation attempt, no update requests, and the expected read/cleanup counts. Every surviving allocation must retain its deadline. The fixture stores its allocation and request counters independently of Terraform state so failed applies cannot hide a surviving instance.
+Failure scenarios require a failed CLI apply with the expected diagnostic, the date in the original create payload, exactly one allocation attempt, no update requests, and the expected read/cleanup counts. Every surviving allocation must retain its deadline. The fixture stores its allocation and request counters independently of OpenTofu state so failed applies cannot hide a surviving instance.
 
 The fixture models the merge/null behavior observed in live API verification, including template creation's whole-object override versus update's field-level merge. Template cases also check persisted state, clean subsequent plans, no post-create updates, and an unchanged source template. They characterize the current loss of template spend inheritance when a date override is supplied; they do not establish that this limitation meets a future spend-preservation requirement.
 
@@ -89,7 +87,7 @@ These schema checks deliberately retain `registry.terraform.io/shadeform/shadefo
 
 The test verifies that the old raw state contains neither new field, then switches only the provider executable. It requires a clean plan with refresh disabled, successful refresh-only apply, and a clean normal plan/apply. The resulting state must retain its lineage, schema version, instance ID, and existing configuration fields. `auto_delete` must be null (unmanaged), while `effective_auto_delete_date_threshold` reflects the remote date or null. Upgrade performs no API mutations.
 
-Each case then explicitly clears the date, manages a new date, checks repeated applies, preserves any spend threshold, and destroys the same instance. Historical runs before the fork identity change passed all five cases with Terraform 1.14.4 and OpenTofu 1.13.1. Together with the 17 lifecycle scenarios, those historical runs totaled 44 across both engines; they do not qualify Terraform with the fork identity.
+Each case then explicitly clears the date, manages a new date, checks repeated applies, preserves any spend threshold, and destroys the same instance.
 
 This covers the pre-feature schema at the pinned revision and an unchanged provider source address using local state. It does not establish compatibility with every historical release, provider-address migrations, remote backend migrations, or downgrading new state to the old provider.
 
@@ -109,4 +107,4 @@ After updating HCL, normal `init` installs the local fork package labeled 0.2.0.
 
 The upgraded state decodes without refresh and a subsequent refresh/no-op apply preserves the instance ID, configuration, and remote thresholds without API mutations. The tests then set and clear the date in place, preserving the spend threshold, checking repeat applies and exact mutation counts, and destroy the same instance.
 
-These are two additional scenarios beyond the 22 lifecycle/schema cases. They validate the [migration procedure](../../docs/migration.md) with local state and fixture packages. They do not validate a published signed distribution, remote backends, or downgrades; registry installation is verified separately during the [release procedure](../../docs/releases.md).
+These two scenarios validate the [migration procedure](../../docs/migration.md) with local state and fixture packages. They do not validate a published signed distribution, remote backends, or downgrades; registry installation is verified separately during the [release procedure](../../docs/releases.md).

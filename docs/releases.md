@@ -161,13 +161,12 @@ reuse the registration and signing key unless a new key needs to be registered.
 ## Compatibility and support
 
 OpenTofu defaults `servescale/shadeform` to `registry.opentofu.org/servescale/shadeform`.
-Use the fully qualified source in configurations shared with Terraform. See
+For the rules governing shorthand addresses, see
 [OpenTofu provider source addresses](https://opentofu.org/docs/language/providers/requirements/#source-addresses).
 
-OpenTofu 1.13.1 and 1.13.9 have passed all 24 lifecycle/schema/migration scenarios
-on Linux amd64. These versions do not establish a minimum supported range.
-Terraform results before the fork identity change are historical; Terraform has
-not been validated with this fork identity.
+The [lifecycle suite](../tests/lifecycle/README.md) tests OpenTofu 1.13.1 and 1.13.9
+on Linux amd64 against a local API fixture. Each release also requires the
+[signed registry installation check](#verify-registry-installation-and-migration).
 
 v0.2.0 includes automatic deletion date management. Failed-create recovery
 ([issue #4](https://github.com/servescale/terraform-provider-shadeform/issues/4)) and
