@@ -44,7 +44,13 @@ You can also set the API key via environment variable:
 export SHADEFORM_API_KEY="YOUR_API_KEY"
 ```
 
-If you do that, make sure to set the `api_key` to `""`
+With the environment variable set, you can omit `api_key`:
+
+```hcl
+provider "shadeform" {}
+```
+
+An explicit nonempty `api_key` takes precedence. An empty string also uses the environment variable.
 
 #### Commands
 

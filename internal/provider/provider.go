@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"os"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -40,7 +41,7 @@ func (p *ShadeformProvider) Schema(ctx context.Context, req provider.SchemaReque
 	resp.Schema = schema.Schema{
 		Attributes: map[string]schema.Attribute{
 			"api_key": schema.StringAttribute{
-				MarkdownDescription: "API key for Shadeform. Can also be set via the SHADEFORM_API_KEY environment variable.",
+				MarkdownDescription: "API key for Shadeform. When omitted or empty, the provider uses the SHADEFORM_API_KEY environment variable.",
 				Optional:            true,
 				Sensitive:           true,
 			},
@@ -57,7 +58,23 @@ func (p *ShadeformProvider) Configure(ctx context.Context, req provider.Configur
 		return
 	}
 
-	client := provider_shadeform.NewClient(data.ApiKey.ValueString())
+	if data.ApiKey.IsUnknown() {
+		resp.Diagnostics.AddAttributeError(path.Root("api_key"), "Unknown API Key",
+			"The configured api_key must be known before the provider can create the Shadeform API client. To use SHADEFORM_API_KEY, omit api_key.")
+		return
+	}
+
+	apiKey := data.ApiKey.ValueString()
+	if apiKey == "" {
+		apiKey = os.Getenv("SHADEFORM_API_KEY")
+	}
+	if apiKey == "" {
+		resp.Diagnostics.AddAttributeError(path.Root("api_key"), "Missing API Key",
+			"Set a nonempty api_key in the provider configuration or set the SHADEFORM_API_KEY environment variable.")
+		return
+	}
+
+	client := provider_shadeform.NewClient(apiKey)
 	resp.DataSourceData = client
 	resp.ResourceData = client
 }
@@ -80,25 +97,5 @@ func New(version string) func() provider.Provider {
 		return &ShadeformProvider{
 			version: version,
 		}
-	}
-}
-
-func (p *ShadeformProvider) ValidateConfig(ctx context.Context, req provider.ValidateConfigRequest, resp *provider.ValidateConfigResponse) {
-	var data ShadeformProviderModel
-
-	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
-
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if data.ApiKey.IsNull() || data.ApiKey.IsUnknown() {
-		resp.Diagnostics.AddAttributeError(
-			path.Root("api_key"),
-			"Missing API Key",
-			"The provider cannot create the Shadeform API client as there is a missing or empty value for the Shadeform API key. "+
-				"Set the api_key value in the configuration or use the SHADEFORM_API_KEY environment variable. "+
-				"If either is already set, ensure the value is not empty.",
-		)
 	}
 }

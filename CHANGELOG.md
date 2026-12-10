@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+- The provider now accepts `SHADEFORM_API_KEY` when `api_key` is omitted. Existing configurations with `api_key = ""` continue to use the environment variable.
 - Optional [instance tags](docs/resources/instance.md#instance-tags) at launch and on existing instances. Configure the full set to manage tags in place, use `[]` to clear them, or omit the argument to leave remote tags unmanaged.
 
 ## v0.2.0
