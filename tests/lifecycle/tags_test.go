@@ -30,6 +30,33 @@ func createTagFailureCleanup(s *scenario) {
 	}
 }
 
+func renameWithTagDrift(s *scenario) {
+	const setting = `tags = ["batch"]`
+	s.config(setting, "")
+	s.apply("create")
+	id := s.remote().Instance["id"].(string)
+
+	s.configNamed("renamed", setting, "")
+	s.plan("update")
+	s.edit(func(r *mockapi.State) { r.Instance["tags"] = []string{"external"} })
+	s.cli("apply", "-input=false", "-no-color", "plan.out")
+	remote := s.remote()
+	if !reflect.DeepEqual(remote.UpdateBody, map[string]interface{}{"name": "renamed"}) ||
+		remote.Instance["name"] != "renamed" || s.values()["name"] != "renamed" ||
+		!reflect.DeepEqual(remote.Instance["tags"], []interface{}{"external"}) {
+		s.t.Fatal("saved rename failed to preserve the external tags and record the new name")
+	}
+
+	// A fresh plan sees the drift and restores the configured tags on the same VM.
+	s.apply("update")
+	remote = s.remote()
+	if remote.Updates != 2 || !reflect.DeepEqual(remote.UpdateBody, map[string]interface{}{"tags": []interface{}{"batch"}}) {
+		s.t.Fatalf("expected a tag-only correction after the rename, got %+v", remote)
+	}
+	s.assertID(id)
+	s.noChanges()
+}
+
 func tagLifecycle(s *scenario) {
 	const settings = `tags = ["batch", "staging"]`
 	wantTags := []interface{}{"batch", "staging"}

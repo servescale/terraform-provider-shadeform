@@ -63,6 +63,7 @@ func TestTerraformLifecycle(t *testing.T) {
 				"import_unmanaged":            importLifecycle,
 				"instance_tags":               tagLifecycle,
 				"create_tag_failure_cleanup":  createTagFailureCleanup,
+				"rename_with_tag_drift":       renameWithTagDrift,
 				"template_tags":               templateTagLifecycle,
 				"create_omitted":              func(s *scenario) { createWithoutDate(s, "") },
 				"create_explicit_null":        func(s *scenario) { createWithoutDate(s, `auto_delete = { date_threshold = null }`) },
@@ -380,6 +381,11 @@ func managed(date string) string { return fmt.Sprintf("auto_delete = { date_thre
 
 func (s *scenario) config(setting, extra string) {
 	s.t.Helper()
+	s.configNamed("lifecycle-test", setting, extra)
+}
+
+func (s *scenario) configNamed(name, setting, extra string) {
+	s.t.Helper()
 	config := `terraform {
   required_providers {
     shadeform = { source = "` + s.providerAddress + `" }
@@ -391,7 +397,7 @@ resource "shadeform_instance" "test" {
   region = "helsinki-finland-1"
   shade_instance_type = "cpu_4"
   shade_cloud = true
-  name = "lifecycle-test"
+  name = ` + fmt.Sprintf("%q", name) + `
   ` + setting + `
 }
 ` + extra + "\n"

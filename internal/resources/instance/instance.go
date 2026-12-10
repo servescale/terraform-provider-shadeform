@@ -580,7 +580,9 @@ func (r *InstanceResource) Update(ctx context.Context, req resource.UpdateReques
 
 	// Update the plan with the fetched data
 	plan.Id = types.StringValue(state.Id.ValueString())
-	resp.Diagnostics.Append(confirmTags(ctx, plan, instanceInfo)...)
+	if _, sent := requestBody["tags"]; sent {
+		resp.Diagnostics.Append(confirmTags(ctx, plan, instanceInfo)...)
+	}
 	refreshComputedFields(&plan, instanceInfo)
 	if plan.SshKeyId.IsUnknown() || plan.SshKeyId.IsNull() {
 		if sshKeyId, ok := instanceInfo["ssh_key_id"].(string); ok {
