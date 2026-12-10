@@ -135,8 +135,9 @@ reuse the registration and signing key unless a new key needs to be registered.
 ## Verify registry installation and migration
 
 1. In a clean OpenTofu working directory without development overrides or mirrors,
-   use the [installation example](../README.md#installation), pinning
-   `version = "0.2.0"` for this release's verification. Run:
+   use the [installation example](../README.md#installation). Pin the provider to
+   the exact release tag without its leading `v`. For example, to verify
+   `v0.2.1`, set `version = "0.2.1"` in `required_providers`.
 
    ```sh
    OPENTOFU_ENFORCE_GPG_VALIDATION=true tofu init
@@ -145,8 +146,10 @@ reuse the registration and signing key unless a new key needs to be registered.
    tofu init -lockfile=readonly
    ```
 
-   Confirm selection of `registry.opentofu.org/servescale/shadeform` v0.2.0 and
-   signature verification with the expected key. Review and commit
+   In the `tofu version -json` output, confirm that `provider_selections` lists
+   `registry.opentofu.org/servescale/shadeform` at the exact version from the
+   release tag (`0.2.1` for `v0.2.1`). Confirm that `tofu init` verified the
+   package signature with the expected key. Review and commit
    `.terraform.lock.hcl` in consumer projects.
 2. Repeat the [upstream provider-address migration](migration.md) with the
    published signed distribution, using the actual full provider address in the
