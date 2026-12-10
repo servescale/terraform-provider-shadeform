@@ -111,7 +111,9 @@ Omit `auto_delete` (or set it to null) to inherit both template thresholds at cr
 
 When using the date as provisioning protection, confirm that the **exact instance ID is present in durable OpenTofu state** before applying a configuration that clears it. A successful provider response alone does not prove state persistence. The caller owns that orchestration.
 
-The provider verifies the requested date against readback after create/update. If a template or the service prevents the requested date or absence from taking effect, apply returns an error identifying the instance; Create does not issue a follow-up clearing request.
+When a create or update request sets or clears the deadline, the provider verifies the result against Shadeform's response and reports the instance ID if the deadline differs. Create does not issue a follow-up clearing request.
+
+An update that only changes tags or the instance name records the observed deadline in `effective_auto_delete_date_threshold`. If a managed deadline changed after the plan was saved, the next fresh plan detects that drift.
 
 Refresh removes instances from state when Shadeform returns HTTP 404 or reports `status: deleted`. A later apply may then create a new instance if its resource remains configured.
 

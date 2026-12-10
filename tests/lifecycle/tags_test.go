@@ -57,6 +57,38 @@ func renameWithTagDrift(s *scenario) {
 	s.noChanges()
 }
 
+func tagsWithDeadlineDrift(s *scenario) {
+	s.config(managed(dateA)+"\n"+`tags = ["staging"]`, "")
+	s.apply("create")
+	id := s.assertState(true, dateA, dateA)
+
+	s.config(managed(dateA)+"\n"+`tags = ["batch", "staging"]`, "")
+	s.plan("update")
+	s.setRemoteDate(dateB)
+	s.cli("apply", "-input=false", "-no-color", "plan.out")
+
+	wantTags := []interface{}{"batch", "staging"}
+	remote := s.remote()
+	if remote.Updates != 1 || !reflect.DeepEqual(remote.UpdateBody, map[string]interface{}{"tags": wantTags}) ||
+		!reflect.DeepEqual(remote.Instance["tags"], wantTags) || !reflect.DeepEqual(s.values()["tags"], wantTags) {
+		s.t.Fatal("saved tag-only update did not persist the requested tags")
+	}
+	s.assertID(id)
+	s.assertRemote(dateB, nil)
+	s.assertState(true, dateA, dateB)
+
+	// A fresh plan now sees the external deadline and restores the configured date.
+	s.apply("update")
+	remote = s.remote()
+	wantBody := map[string]interface{}{"auto_delete": map[string]interface{}{"date_threshold": dateA}}
+	if remote.Updates != 2 || !reflect.DeepEqual(remote.UpdateBody, wantBody) {
+		s.t.Fatalf("expected a deadline-only correction, got %v", remote.UpdateBody)
+	}
+	s.assertID(id)
+	s.assertState(true, dateA, dateA)
+	s.noChanges()
+}
+
 func tagLifecycle(s *scenario) {
 	const settings = `tags = ["batch", "staging"]`
 	wantTags := []interface{}{"batch", "staging"}

@@ -353,7 +353,8 @@ func (r *InstanceResource) Create(ctx context.Context, req resource.CreateReques
 			fmt.Sprintf("Shadeform instance %s still exists. Check its ID in state and destroy the failed instance before retrying. If the ID is missing from state, use it to import or delete the instance.", instanceID))
 		return
 	}
-	resp.Diagnostics.Append(confirmAutoDelete(ctx, &plan, instanceInfo)...)
+	_, sentAutoDelete := requestBody["auto_delete"]
+	resp.Diagnostics.Append(recordAutoDeleteAfterApply(&plan, instanceInfo, date, sentAutoDelete)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -591,7 +592,8 @@ func (r *InstanceResource) Update(ctx context.Context, req resource.UpdateReques
 			plan.SshKeyId = types.StringNull()
 		}
 	}
-	resp.Diagnostics.Append(confirmAutoDelete(ctx, &plan, instanceInfo)...)
+	_, sentAutoDelete := requestBody["auto_delete"]
+	resp.Diagnostics.Append(recordAutoDeleteAfterApply(&plan, instanceInfo, date, sentAutoDelete)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
