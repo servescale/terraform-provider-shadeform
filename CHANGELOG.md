@@ -5,10 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## v0.2.1
 
-- The provider now accepts `SHADEFORM_API_KEY` when `api_key` is omitted. Existing configurations with `api_key = ""` continue to use the environment variable.
-- Optional [instance tags](docs/resources/instance.md#instance-tags) at launch and on existing instances. Configure the full set to manage tags in place, use `[]` to clear them, or omit the argument to leave remote tags unmanaged.
+- Set `tags` on `shadeform_instance` to send tags at launch or update an existing instance in place. When upgrading from v0.2.0, omitting `tags` preserves existing tags, including on imported instances. To start managing tags, configure the full set to keep. Set `tags = []` to clear them. See the [configuration example and upgrade instructions](docs/resources/instance.md#instance-tags).
+- An omitted or empty `api_key` now uses `SHADEFORM_API_KEY`. An explicit nonempty key takes precedence. If the configured key is still unknown when the client is needed, the provider reports an error.
+- If tag verification fails after creation, the provider reports the allocated instance ID and returns it in state for cleanup. Check state before retrying. Broader [failed-create recovery](https://github.com/servescale/terraform-provider-shadeform/issues/4) and [replacement planning for creation-only fields](https://github.com/servescale/terraform-provider-shadeform/issues/5) remain open.
 
 ## v0.2.0
 

@@ -39,7 +39,7 @@ resource "shadeform_instance" "test-instance" {
 
 ## Instance tags
 
-The upcoming release adds the optional `tags` argument. To upgrade from v0.2.0 after publication, pin the release containing this feature in `required_providers`, then run `tofu init -upgrade`. Review the updated lock file and plan. Existing and imported instances keep their current tags when you omit the argument.
+Version v0.2.1 adds the optional `tags` argument. To upgrade from v0.2.0, set `version = "0.2.1"` for `servescale/shadeform` in `required_providers`, then run `tofu init -upgrade`. Review the updated lock file and plan. Existing and imported instances keep their current tags when you omit the argument.
 
 If your state still uses the upstream `shadeform/shadeform` provider, follow the [provider address migration](../migration.md) before adopting tags.
 
