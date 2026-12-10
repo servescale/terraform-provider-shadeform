@@ -63,8 +63,8 @@ func tagLifecycle(s *scenario) {
 	s.config(settings, "")
 	s.apply("create")
 	remote := s.remote()
-	if !reflect.DeepEqual(remote.CreateBody["tags"], wantTags) || remote.Updates != 0 {
-		s.t.Fatalf("initial create tags = %v, updates = %d", remote.CreateBody["tags"], remote.Updates)
+	if got := recordedCreateBody(s.t, remote)["tags"]; !reflect.DeepEqual(got, wantTags) || remote.Updates != 0 {
+		s.t.Fatalf("initial create tags = %v, updates = %d", got, remote.Updates)
 	}
 	id := remote.Instance["id"].(string)
 	s.noChanges()
@@ -113,7 +113,7 @@ func tagLifecycle(s *scenario) {
 	s.config(settings, "")
 	s.cli("apply", "-replace="+address, "-auto-approve", "-input=false", "-no-color")
 	remote = s.remote()
-	if remote.Creates != 2 || remote.Deletes != 1 || remote.Updates != 3 || remote.Instance["id"] == id || !reflect.DeepEqual(remote.CreateBody["tags"], wantTags) {
+	if remote.Creates != 2 || remote.Deletes != 1 || remote.Updates != 3 || remote.Instance["id"] == id || !reflect.DeepEqual(recordedCreateBody(s.t, remote)["tags"], wantTags) {
 		s.t.Fatal("replacement did not receive configured tags in the initial create request")
 	}
 	s.noChanges()
@@ -133,7 +133,7 @@ func templateTagLifecycle(s *scenario) {
 		s.config(template+tc.setting, "")
 		s.apply("create")
 		remote := s.remote()
-		tags, sent := remote.CreateBody["tags"]
+		tags, sent := recordedCreateBody(s.t, remote)["tags"]
 		if sent != (tc.want != nil) || !reflect.DeepEqual(tags, tc.want) || remote.Updates != 0 ||
 			!reflect.DeepEqual(s.values()["tags"], tc.want) {
 			s.t.Fatalf("template %q: create tags=%v, present=%t, updates=%d", tc.setting, tags, sent, remote.Updates)

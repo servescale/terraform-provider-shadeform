@@ -111,8 +111,8 @@ func failureLifecycle(s *scenario, fault string, timeout bool, diagnostic string
 	if remote.Creates != 1 || remote.Reads != wantReads || remote.Updates != 0 || remote.Deletes != wantDeletes {
 		s.t.Fatalf("unexpected operations after failed apply: creates=%d reads=%d updates=%d deletes=%d", remote.Creates, remote.Reads, remote.Updates, remote.Deletes)
 	}
-	if !reflect.DeepEqual(remote.CreatedAutoDelete, map[string]interface{}{"date_threshold": dateA}) {
-		s.t.Fatalf("original create did not contain the exact deadline: %#v", remote.CreatedAutoDelete)
+	if got := recordedCreateBody(s.t, remote)["auto_delete"]; !reflect.DeepEqual(got, map[string]interface{}{"date_threshold": dateA}) {
+		s.t.Fatalf("original create did not contain the exact deadline: %#v", got)
 	}
 	if deleted {
 		if remote.Instance != nil {
@@ -276,6 +276,14 @@ func createWithoutDate(s *scenario, setting string) {
 	s.config(setting, "")
 	s.apply("create")
 	s.assertState(setting != "", nil, nil)
+	remote := s.remote()
+	thresholds, sent := recordedCreateBody(s.t, remote)["auto_delete"]
+	if sent != (setting != "") || (sent && !reflect.DeepEqual(thresholds, map[string]interface{}{"date_threshold": nil})) {
+		s.t.Fatalf("create with %q recorded auto_delete=%#v, present=%t", setting, thresholds, sent)
+	}
+	if _, present := remote.Instance["auto_delete"]; present {
+		s.t.Fatal("expected the simulated instance to omit empty thresholds")
+	}
 	s.noChanges()
 	s.destroy()
 }
@@ -506,6 +514,16 @@ func (s *scenario) assertRemote(date, spend interface{}) {
 		s.t.Fatalf("remote thresholds = %#v, want date=%v spend=%v", object, date, spend)
 	}
 }
+
+func recordedCreateBody(t *testing.T, remote mockapi.State) map[string]interface{} {
+	t.Helper()
+	var body map[string]interface{}
+	if err := json.Unmarshal(remote.CreateBody, &body); err != nil {
+		t.Fatalf("decode recorded create request: %v", err)
+	}
+	return body
+}
+
 func (s *scenario) remote() mockapi.State {
 	s.t.Helper()
 	state, err := mockapi.Load(s.file)
