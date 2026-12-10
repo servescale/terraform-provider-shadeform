@@ -62,6 +62,7 @@ func TestTerraformLifecycle(t *testing.T) {
 				"manage_clear_drift_and_stop": manageLifecycle,
 				"import_unmanaged":            importLifecycle,
 				"instance_tags":               tagLifecycle,
+				"create_tag_failure_cleanup":  createTagFailureCleanup,
 				"template_tags":               templateTagLifecycle,
 				"create_omitted":              func(s *scenario) { createWithoutDate(s, "") },
 				"create_explicit_null":        func(s *scenario) { createWithoutDate(s, `auto_delete = { date_threshold = null }`) },

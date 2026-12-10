@@ -3,10 +3,32 @@ package lifecycle_test
 import (
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/shadeform/terraform-provider-shadeform/tests/lifecycle/internal/mockapi"
 )
+
+func createTagFailureCleanup(s *scenario) {
+	s.edit(func(r *mockapi.State) { r.Failure = "create_tags_missing" })
+	s.config(managed(dateA)+"\n"+`tags = ["batch"]`, "")
+	s.plan("create")
+	out, err := output(s.dir, s.env, s.engine, "apply", "-input=false", "-no-color", "plan.out")
+	if err == nil || !strings.Contains(out, "Instance tags differ after apply") ||
+		!strings.Contains(out, "Shadeform instance allocated-1 still exists") {
+		s.t.Fatalf("expected a failed apply identifying the surviving allocation: %v\n%s", err, out)
+	}
+	remote := s.remote()
+	if remote.Creates != 1 || remote.Instance["id"] != "allocated-1" || remote.Deletes != 0 || remote.Updates != 0 {
+		s.t.Fatalf("unexpected allocation after tag verification failure: %+v", remote)
+	}
+	s.assertID("allocated-1")
+	s.assertRemote(dateA, nil)
+	s.destroy()
+	if s.remote().Deletes != 1 {
+		s.t.Fatal("expected one deletion of the original allocation")
+	}
+}
 
 func tagLifecycle(s *scenario) {
 	const settings = `tags = ["batch", "staging"]`

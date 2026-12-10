@@ -53,6 +53,8 @@ Shadeform receives these strings in the initial request for each new or replacem
 
 Set `tags = []` to remove all tags and keep the instance untagged. Remove the argument or set `tags = null` to stop managing tags and preserve the current remote values. When creating from a template, omitting `tags` inherits its tags. An explicit set, including `[]`, overrides the template tags.
 
+If tag verification fails after creation, apply reports the surviving instance ID and returns it in state for cleanup. Check that the ID is present in your state before retrying. If it is missing, use the reported ID to import or delete the instance.
+
 ## Automatic deletion
 
 Use `auto_delete.date_threshold` to manage an instance's automatic deletion date.

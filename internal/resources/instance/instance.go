@@ -346,6 +346,13 @@ func (r *InstanceResource) Create(ctx context.Context, req resource.CreateReques
 	// Set all fields from the API response
 	plan.Id = types.StringValue(instanceID)
 	resp.Diagnostics.Append(confirmTags(ctx, plan, instanceInfo)...)
+	if resp.Diagnostics.HasError() {
+		// As on import, the ID alone lets Read and Delete find this allocation.
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), plan.Id)...)
+		resp.Diagnostics.AddError("Instance still exists after tag verification failed",
+			fmt.Sprintf("Shadeform instance %s still exists. Check its ID in state and destroy the failed instance before retrying. If the ID is missing from state, use it to import or delete the instance.", instanceID))
+		return
+	}
 	resp.Diagnostics.Append(confirmAutoDelete(ctx, &plan, instanceInfo)...)
 	if resp.Diagnostics.HasError() {
 		return

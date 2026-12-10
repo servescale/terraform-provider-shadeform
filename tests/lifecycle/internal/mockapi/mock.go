@@ -83,6 +83,9 @@ func (t Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		for key, value := range body {
 			state.Instance[key] = value
 		}
+		if state.Failure == "create_tags_missing" {
+			delete(state.Instance, "tags")
+		}
 		if _, supplied := body["tags"]; !supplied && body["template_id"] == "template-test" && state.TemplateTags != nil {
 			state.Instance["tags"] = state.TemplateTags
 		}
