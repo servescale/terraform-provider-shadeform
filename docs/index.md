@@ -21,4 +21,4 @@ Existing upstream users must also follow the [state migration procedure](migrati
 
 ### Optional
 
-- `api_key` (String, Sensitive) API key for Shadeform. Can also be set via the SHADEFORM_API_KEY environment variable.
+- `api_key` (String, Sensitive) API key for Shadeform. When omitted or empty, the provider uses the SHADEFORM_API_KEY environment variable.

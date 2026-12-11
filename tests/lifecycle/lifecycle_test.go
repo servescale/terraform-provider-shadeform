@@ -61,6 +61,11 @@ func TestTerraformLifecycle(t *testing.T) {
 			for name, exercise := range map[string]func(*scenario){
 				"manage_clear_drift_and_stop": manageLifecycle,
 				"import_unmanaged":            importLifecycle,
+				"instance_tags":               tagLifecycle,
+				"create_tag_failure_cleanup":  createTagFailureCleanup,
+				"rename_with_tag_drift":       renameWithTagDrift,
+				"tags_with_deadline_drift":    tagsWithDeadlineDrift,
+				"template_tags":               templateTagLifecycle,
 				"create_omitted":              func(s *scenario) { createWithoutDate(s, "") },
 				"create_explicit_null":        func(s *scenario) { createWithoutDate(s, `auto_delete = { date_threshold = null }`) },
 				"unknown_date":                func(s *scenario) { unknownLifecycle(s, false) },
@@ -107,8 +112,8 @@ func failureLifecycle(s *scenario, fault string, timeout bool, diagnostic string
 	if remote.Creates != 1 || remote.Reads != wantReads || remote.Updates != 0 || remote.Deletes != wantDeletes {
 		s.t.Fatalf("unexpected operations after failed apply: creates=%d reads=%d updates=%d deletes=%d", remote.Creates, remote.Reads, remote.Updates, remote.Deletes)
 	}
-	if !reflect.DeepEqual(remote.CreatedAutoDelete, map[string]interface{}{"date_threshold": dateA}) {
-		s.t.Fatalf("original create did not contain the exact deadline: %#v", remote.CreatedAutoDelete)
+	if got := recordedCreateBody(s.t, remote)["auto_delete"]; !reflect.DeepEqual(got, map[string]interface{}{"date_threshold": dateA}) {
+		s.t.Fatalf("original create did not contain the exact deadline: %#v", got)
 	}
 	if deleted {
 		if remote.Instance != nil {
@@ -272,6 +277,14 @@ func createWithoutDate(s *scenario, setting string) {
 	s.config(setting, "")
 	s.apply("create")
 	s.assertState(setting != "", nil, nil)
+	remote := s.remote()
+	thresholds, sent := recordedCreateBody(s.t, remote)["auto_delete"]
+	if sent != (setting != "") || (sent && !reflect.DeepEqual(thresholds, map[string]interface{}{"date_threshold": nil})) {
+		s.t.Fatalf("create with %q recorded auto_delete=%#v, present=%t", setting, thresholds, sent)
+	}
+	if _, present := remote.Instance["auto_delete"]; present {
+		s.t.Fatal("expected the simulated instance to omit empty thresholds")
+	}
 	s.noChanges()
 	s.destroy()
 }
@@ -377,6 +390,11 @@ func managed(date string) string { return fmt.Sprintf("auto_delete = { date_thre
 
 func (s *scenario) config(setting, extra string) {
 	s.t.Helper()
+	s.configNamed("lifecycle-test", setting, extra)
+}
+
+func (s *scenario) configNamed(name, setting, extra string) {
+	s.t.Helper()
 	config := `terraform {
   required_providers {
     shadeform = { source = "` + s.providerAddress + `" }
@@ -388,7 +406,7 @@ resource "shadeform_instance" "test" {
   region = "helsinki-finland-1"
   shade_instance_type = "cpu_4"
   shade_cloud = true
-  name = "lifecycle-test"
+  name = ` + fmt.Sprintf("%q", name) + `
   ` + setting + `
 }
 ` + extra + "\n"
@@ -497,6 +515,16 @@ func (s *scenario) assertRemote(date, spend interface{}) {
 		s.t.Fatalf("remote thresholds = %#v, want date=%v spend=%v", object, date, spend)
 	}
 }
+
+func recordedCreateBody(t *testing.T, remote mockapi.State) map[string]interface{} {
+	t.Helper()
+	var body map[string]interface{}
+	if err := json.Unmarshal(remote.CreateBody, &body); err != nil {
+		t.Fatalf("decode recorded create request: %v", err)
+	}
+	return body
+}
+
 func (s *scenario) remote() mockapi.State {
 	s.t.Helper()
 	state, err := mockapi.Load(s.file)

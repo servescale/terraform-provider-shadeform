@@ -15,7 +15,7 @@ Manages a Shadeform instance.
 This example uses the v0.2.x fork release series.
 See [available versions](https://search.opentofu.org/provider/servescale/shadeform/latest).
 
-```terraform
+```hcl
 terraform {
   required_providers {
     shadeform = {
@@ -33,9 +33,27 @@ resource "shadeform_instance" "test-instance" {
   cloud              = "scaleway"
   region             = "paris-france-1"
   shade_instance_type = "H100"
-  name               = "terraform-test-instance"
+  name               = "test-instance"
 } 
 ```
+
+## Instance tags
+
+Version v0.2.1 adds the optional `tags` argument. To upgrade from v0.2.0, set `version = "0.2.1"` for `servescale/shadeform` in `required_providers`, then run `tofu init -upgrade`. Review the updated lock file and plan. Existing and imported instances keep their current tags when you omit the argument.
+
+If your state still uses the upstream `shadeform/shadeform` provider, follow the [provider address migration](../migration.md) before adopting tags.
+
+To manage tags, add the complete set to the instance configuration:
+
+```hcl
+tags = ["staging", "batch"]
+```
+
+Shadeform receives these strings in the initial request for each new or replacement instance. On an existing instance, apply updates tags in place. Include every tag you want to keep when adopting an instance. A later plan detects tags added or removed outside the configuration. Tag order has no effect, and each complete string can contain up to 200 characters.
+
+Set `tags = []` to remove all tags and keep the instance untagged. Remove the argument or set `tags = null` to stop managing tags and preserve the current remote values. When creating from a template, omitting `tags` inherits its tags. An explicit set, including `[]`, overrides the template tags.
+
+If tag verification fails after creation, apply reports the surviving instance ID and returns it in state for cleanup. Check that the ID is present in your state before retrying. If it is missing, use the reported ID to import or delete the instance.
 
 ## Automatic deletion
 
@@ -87,13 +105,15 @@ While the object is configured, refresh detects date drift and the next apply re
 
 > **Warning: template spend protection is not inherited when overriding auto-delete at creation.** If you reference an externally created template with `template_id` and also supply `auto_delete`, Shadeform replaces the template's entire `auto_delete` object. For example, adding a deletion date to an instance created from a template with a $10 spend threshold gives the instance the date but no inherited $10 threshold. Using `auto_delete = { date_threshold = null }` or `auto_delete = {}` suppresses both inherited thresholds. The template itself is unchanged. This is also how Shadeform behaves when the same payload is sent directly to its API.
 
-Terraform/OpenTofu displays **"Template spend threshold will not be inherited"** during creation planning when both values are known, and during creation apply (including saved plans and values that resolve only at apply). This warning does not prevent creation. It is conditional on using both settings, without looking up whether the template actually contains a spend threshold. It is not emitted for updates to existing instances.
+OpenTofu displays **"Template spend threshold will not be inherited"** during creation planning when both values are known, and during creation apply (including saved plans and values that resolve only at apply). This warning does not prevent creation. It is conditional on using both settings, without looking up whether the template actually contains a spend threshold. It is not emitted for updates to existing instances.
 
 Omit `auto_delete` (or set it to null) to inherit both template thresholds at creation. This provider exposes only the date and does not copy the template spend threshold into the create request. Date updates on an existing instance preserve its spend threshold.
 
-When using the date as provisioning protection, confirm that the **exact instance ID is present in durable Terraform/OpenTofu state** before applying a configuration that clears it. A successful provider response alone does not prove state persistence. The caller owns that orchestration.
+When using the date as provisioning protection, confirm that the **exact instance ID is present in durable OpenTofu state** before applying a configuration that clears it. A successful provider response alone does not prove state persistence. The caller owns that orchestration.
 
-The provider verifies the requested date against readback after create/update. If a template or the service prevents the requested date or absence from taking effect, apply returns an error identifying the instance; Create does not issue a follow-up clearing request.
+When a create or update request sets or clears the deadline, the provider verifies the result against Shadeform's response and reports the instance ID if the deadline differs. Create does not issue a follow-up clearing request.
+
+An update that only changes tags or the instance name records the observed deadline in `effective_auto_delete_date_threshold`. If a managed deadline changed after the plan was saved, the next fresh plan detects that drift.
 
 Refresh removes instances from state when Shadeform returns HTTP 404 or reports `status: deleted`. A later apply may then create a new instance if its resource remains configured.
 
@@ -113,6 +133,7 @@ Refresh removes instances from state when Shadeform returns HTTP 404 or reports 
 - `os` (String) The operating system of the instance. If OS is not provided, it will default to the default OS for the cloud provider.
 - `volume_ids` (List of String) List of volume IDs to be mounted. Currently only supports 1 volume at a time.
 - `ssh_key_id` (String) The ID of the SSH key to use for this instance.
+- `tags` (Set of String) Searchable instance tags. Omit to leave them unmanaged, or set to `[]` to clear them.
 
 ### Read-Only
 

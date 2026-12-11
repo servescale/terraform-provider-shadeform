@@ -172,9 +172,8 @@ func refreshAutoDelete(ctx context.Context, model *InstanceResourceModel, info m
 	return diags
 }
 
-// Apply must keep the configured value (including its null and timezone spelling)
-// and report mismatches instead of accepting an ineffective set/clear operation.
-func confirmAutoDelete(ctx context.Context, model *InstanceResourceModel, info map[string]interface{}) diag.Diagnostics {
+// Record the observed deadline even when this request only changed another field.
+func recordAutoDeleteAfterApply(model *InstanceResourceModel, info map[string]interface{}, date types.String, sentAutoDelete bool) diag.Diagnostics {
 	var diags diag.Diagnostics
 	remote, err := remoteAutoDeleteDate(info)
 	if err != nil {
@@ -182,12 +181,7 @@ func confirmAutoDelete(ctx context.Context, model *InstanceResourceModel, info m
 		return diags
 	}
 	model.EffectiveAutoDeleteDateThreshold = remote
-	if model.AutoDelete.IsNull() {
-		return diags
-	}
-	desired, valueDiags := autoDeleteDate(ctx, model.AutoDelete)
-	diags.Append(valueDiags...)
-	if !diags.HasError() && !sameAutoDeleteDate(desired, remote) {
+	if sentAutoDelete && !sameAutoDeleteDate(date, remote) {
 		diags.AddAttributeError(path.Root("auto_delete"), "Auto-delete date did not match the request",
 			fmt.Sprintf("Shadeform instance %s did not return the requested deletion date (or its requested absence). Inspect the instance and any template-provided deadline. The provider has not sent a follow-up request to clear it.", model.Id.ValueString()))
 	}

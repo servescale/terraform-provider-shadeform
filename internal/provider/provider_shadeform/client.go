@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"time"
 )
 
@@ -58,9 +57,6 @@ func NewClient(apiKey string) *Client {
 // NewClientWithHTTPClient allows callers to supply an HTTP transport, including
 // an in-memory transport for tests. A nil client uses the default timeout.
 func NewClientWithHTTPClient(apiKey string, httpClient *http.Client) *Client {
-	if apiKey == "" {
-		apiKey = os.Getenv("SHADEFORM_API_KEY")
-	}
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: 30 * time.Second}
 	}

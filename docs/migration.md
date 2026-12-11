@@ -32,8 +32,7 @@ local names in the configuration intact.
 
 Before changing provider ownership, make the old source explicit in each affected
 module if needed, matching the full address in state and retaining the existing
-version constraint. This is particularly relevant when moving a configuration
-from Terraform to OpenTofu: the same shorthand can resolve to a different registry.
+version constraint. The same shorthand can resolve to a different registry when the CLI changes.
 Run `tofu init` with that original selection, then confirm a clean baseline with
 `tofu plan -detailed-exitcode` (exit code 0). Resolve unrelated changes separately.
 
@@ -43,9 +42,7 @@ the backup rather than deleting it.
 
 ## Replace the address and install the fork
 
-Set `old_provider` to the address actually found above. This example uses the
-Terraform registry hostname; substitute the OpenTofu hostname when that is what
-the state records:
+Set `old_provider` to the full provider address recorded in your state.
 
 ```sh
 old_provider='registry.terraform.io/shadeform/shadeform'

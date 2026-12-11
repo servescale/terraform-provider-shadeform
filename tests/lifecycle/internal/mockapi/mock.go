@@ -20,7 +20,9 @@ type State struct {
 	// Failure injection and the original payload survive provider restarts.
 	Failure            string                 `json:"failure,omitempty"`
 	Reads              int                    `json:"reads"`
-	CreatedAutoDelete  map[string]interface{} `json:"created_auto_delete,omitempty"`
+	CreateBody         json.RawMessage        `json:"create_body,omitempty"`
+	UpdateBody         map[string]interface{} `json:"update_body,omitempty"`
+	TemplateTags       []string               `json:"template_tags,omitempty"`
 	TemplateAutoDelete map[string]interface{} `json:"template_auto_delete,omitempty"`
 }
 
@@ -53,9 +55,14 @@ func (t Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	body := map[string]interface{}{}
+	var rawBody json.RawMessage
 	if req.Body != nil {
 		defer req.Body.Close()
-		if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+		rawBody, err = io.ReadAll(req.Body)
+		if err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(rawBody, &body); err != nil {
 			return nil, err
 		}
 	}
@@ -67,17 +74,18 @@ func (t Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 			return nil, fmt.Errorf("unexpected replacement of an existing fixture instance")
 		}
 		state.Creates++
+		state.CreateBody = rawBody
 		state.Reads = 0
-		if autoDelete, ok := body["auto_delete"].(map[string]interface{}); ok {
-			state.CreatedAutoDelete = make(map[string]interface{}, len(autoDelete))
-			for key, value := range autoDelete {
-				state.CreatedAutoDelete[key] = value
-			}
-		}
 		state.NotFound = false
 		state.Instance = NewInstance(fmt.Sprintf("allocated-%d", state.Creates), body["name"].(string), nil)
 		for key, value := range body {
 			state.Instance[key] = value
+		}
+		if state.Failure == "create_tags_missing" {
+			delete(state.Instance, "tags")
+		}
+		if _, supplied := body["tags"]; !supplied && body["template_id"] == "template-test" && state.TemplateTags != nil {
+			state.Instance["tags"] = state.TemplateTags
 		}
 		// Live template creation inherits the whole object only when omitted.
 		// A supplied date/null object replaces it, unlike update's field merge.
@@ -114,6 +122,7 @@ func (t Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 	case req.Method == http.MethodPost && state.Instance != nil && req.URL.Path == "/v1/instances/"+state.Instance["id"].(string)+"/update":
 		state.Updates++
+		state.UpdateBody = body
 		for key, value := range body {
 			if key == "auto_delete" {
 				if value == nil {

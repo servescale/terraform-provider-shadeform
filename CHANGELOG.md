@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v0.2.1
+
+- Applying a saved tag or name change now records the observed deletion deadline even if it changed after planning. The next fresh plan detects drift in a managed deadline.
+- Set `tags` on `shadeform_instance` to send tags at launch or update an existing instance in place. When upgrading from v0.2.0, omitting `tags` preserves existing tags, including on imported instances. To start managing tags, configure the full set to keep. Set `tags = []` to clear them. See the [configuration example and upgrade instructions](docs/resources/instance.md#instance-tags).
+- An omitted or empty `api_key` now uses `SHADEFORM_API_KEY`. An explicit nonempty key takes precedence. If the configured key is still unknown when the client is needed, the provider reports an error.
+- If tag verification fails after creation, the provider reports the allocated instance ID and returns it in state for cleanup. Check state before retrying. Broader [failed-create recovery](https://github.com/servescale/terraform-provider-shadeform/issues/4) and [replacement planning for creation-only fields](https://github.com/servescale/terraform-provider-shadeform/issues/5) remain open.
+
 ## v0.2.0
 
 This is the first independent servescale release, using `registry.opentofu.org/servescale/shadeform`. The upstream baseline is v0.1.3 (`c5e5295741be0c0859dee5e3a51dd14b6ea61717`); the v0.1.x entries below describe upstream history. See [GitHub Releases](https://github.com/servescale/terraform-provider-shadeform/releases) for publication dates and signed artifacts, and the [release procedure](docs/releases.md) for maintainer instructions.
