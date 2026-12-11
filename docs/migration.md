@@ -56,14 +56,15 @@ Keep state locking enabled. The command changes state references; it does not
 install the fork, change HCL, or transfer the old lock-file checksums to the fork.
 
 Update `required_providers` in the root and any child modules that declare the
-upstream source. For the reviewed v0.2.0 migration, pin the exact version:
+upstream source. Pin the exact release you are verifying, using the tag without
+its leading `v`. The following example verifies `v0.2.1`.
 
 ```hcl
 terraform {
   required_providers {
     shadeform = {
       source  = "registry.opentofu.org/servescale/shadeform"
-      version = "0.2.0"
+      version = "0.2.1"
     }
   }
 }
@@ -75,7 +76,7 @@ existing resource addresses and configuration unchanged, and initially leave
 Changing only the HCL source does not migrate existing state.
 
 ```sh
-tofu init
+OPENTOFU_ENFORCE_GPG_VALIDATION=true tofu init
 tofu providers
 tofu version -json
 tofu init -lockfile=readonly
@@ -83,11 +84,12 @@ tofu init -lockfile=readonly
 
 Normal `init` selects the fork as a new provider identity and updates
 `.terraform.lock.hcl`. Both configuration and state in `tofu providers` must refer
-to the fork, and `provider_selections` in the JSON version output must select
-`registry.opentofu.org/servescale/shadeform` at `0.2.0`. Review the new lock block
-and the release signing-key fingerprint. The old source's block is removed when
-it is no longer required; unrelated providers retain their selections. Do not
-rename an old lock block or copy its hashes: the fork is a different package.
+to the fork. In the JSON version output, check that `provider_selections` lists
+`registry.opentofu.org/servescale/shadeform` at the exact version from the release
+tag (`0.2.1` for `v0.2.1`). Confirm that `tofu init` verified the package with
+the expected release signing key and review the new lock block. OpenTofu removes
+the old source's block when no longer required. Unrelated providers retain their
+selections. Do not rename an old lock block or copy its hashes to the fork.
 The second, readonly initialization must succeed without changing the lock file.
 See [OpenTofu's lock-file behavior](https://opentofu.org/docs/language/files/dependency-lock/).
 
