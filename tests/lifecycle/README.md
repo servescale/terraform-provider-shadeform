@@ -66,6 +66,7 @@ The instance lifecycle scenarios run per CLI:
 19. Create from a tagged template with tags omitted, empty, and populated. Verify inheritance, explicit overrides, and whether state manages the resulting tags.
 20. Fail tag verification after allocation, check the reported and persisted ID, and destroy that same instance.
 21. Save a rename-only plan, change tags externally, and apply the rename. Verify the next plan detects the drift and corrects it in place.
+22. Save a tag-only plan, change the managed deletion deadline externally, then apply the saved plan. Verify that the update sends only tags and that state records the new tags, the configured `auto_delete.date_threshold`, and the externally changed deadline in `effective_auto_delete_date_threshold`. Apply a fresh plan and verify that it restores only the configured deadline on the same instance. The next plan shows no changes.
 
 `TestTagStateUpgrade` also builds the provider fixture from the `v0.2.0` Git tag. It imports a tagged instance with the old schema, upgrades to the current provider, then adopts tags in place. The checkout must include the release tag.
 

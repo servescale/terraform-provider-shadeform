@@ -153,7 +153,10 @@ reuse the registration and signing key unless a new key needs to be registered.
    `.terraform.lock.hcl` in consumer projects.
 2. Repeat the [upstream provider-address migration](migration.md) with the
    published signed distribution, using the actual full provider address in the
-   existing state. Verify the same instance ID, clean plans, unchanged date/spend
+   existing state. In the migration working directory, use the same exact version
+   pin as in step 1. Confirm the signing key during initialization and check that
+   `tofu version -json` reports that version for the fork in `provider_selections`.
+   Verify the same instance ID, clean plans, unchanged date/spend
    thresholds, and supported in-place date management.
 3. Record the CLI version, selected provider version, signing fingerprint, and
    migration results in the release's tracking issue. The
